@@ -9,7 +9,7 @@ const VEHICLE_TYPES = [
   { value: 'suv', label: 'SUV' },
   { value: 'auto', label: 'Auto' },
 ];
-
+const [update ,setUpdate]=useState(false);
 export default function Register() {
   const [searchParams] = useSearchParams();
   const defaultRole = searchParams.get('role') || 'rider';
@@ -32,7 +32,8 @@ export default function Register() {
 
   const dashboardMap = { rider: '/rider', driver: '/driver', admin: '/admin' };
 
-  const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+  const handleChange = (e) => {setForm({ ...form, [e.target.name]: e.target.value });
+                              setUpdate(prev=>!prev)};
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -105,8 +106,8 @@ export default function Register() {
             <div>
               <label htmlFor="reg-name" className="block text-slate-300 text-sm font-medium mb-1.5">Full Name</label>
               <div className="relative">
-                <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                <input id="reg-name" name="name" type="text" value={form.name} onChange={handleChange} placeholder="Your full name" required className="input-field pl-10" />
+                {update?<User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />:""}
+                <input id="reg-name" name="name" type="text" value={form.name} onChange={handleChange} placeholder="   Your full name" required className="input-field pl-10"  />
               </div>
             </div>
 
@@ -114,8 +115,8 @@ export default function Register() {
             <div>
               <label htmlFor="reg-email" className="block text-slate-300 text-sm font-medium mb-1.5">Email</label>
               <div className="relative">
-                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                <input id="reg-email" name="email" type="email" value={form.email} onChange={handleChange} placeholder="you@example.com" required className="input-field pl-10" />
+                {}<Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                <input id="reg-email" name="email" type="email" value={form.email} onChange={handleChange} placeholder="    you@example.com" required className="input-field pl-10" />
               </div>
             </div>
 
@@ -130,7 +131,7 @@ export default function Register() {
               <label htmlFor="reg-password" className="block text-slate-300 text-sm font-medium mb-1.5">Password</label>
               <div className="relative">
                 <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                <input id="reg-password" name="password" type="password" value={form.password} onChange={handleChange} placeholder="Min 6 characters" required minLength={6} className="input-field pl-10" />
+                <input id="reg-password" name="password" type="password" value={form.password} onChange={handleChange} placeholder="   Min 6 characters" required minLength={6} className="input-field pl-10" />
               </div>
             </div>
 

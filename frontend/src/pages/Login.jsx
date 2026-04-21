@@ -71,13 +71,13 @@ export default function Login() {
                 Email address
               </label>
               <div className="relative">
-                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                <Mail className="absolute left-3.0 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
                 <input
                   id="login-email"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
+                  placeholder="   you@example.com"
                   required
                   className="input-field pl-10"
                 />
@@ -90,13 +90,13 @@ export default function Login() {
                 Password
               </label>
               <div className="relative">
-                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                <Lock className="absolute left-3.0 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
                 <input
                   id="login-password"
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
+                  placeholder="  ••••••••"
                   required
                   className="input-field pl-10 pr-10"
                 />

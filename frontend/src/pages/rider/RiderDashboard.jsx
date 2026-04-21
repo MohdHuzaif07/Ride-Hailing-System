@@ -193,7 +193,7 @@ export default function RiderDashboard() {
                 <LocationSearch
                   id="pickup-search"
                   label="Pickup"
-                  placeholder="e.g. Apollo Hospital, Indiranagar..."
+                  placeholder="    e.g. Apollo Hospital, Indiranagar..."
                   value={pickup.lat ? pickup : null}
                   onChange={(loc) => { setPickup(loc); setMapCenter({ lat: loc.lat, lng: loc.lng }); }}
                   onClear={() => setPickup(EMPTY_LOC)}
