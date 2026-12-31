@@ -15,7 +15,7 @@ exports.requestRide = async (req, res) => {
   try {
     const { pickup, dropoff, vehicleType } = req.body;
 
-    if (!pickup?.lat || !pickup?.lng || !dropoff?.lat || !dropoff?.lng) {
+    if (![pickup, dropoff].every(p => p && Number.isFinite(p.lat) && Number.isFinite(p.lng) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180)) {
       return res.status(400).json({ message: 'Pickup and dropoff coordinates are required.' });
     }
 
@@ -96,14 +96,6 @@ exports.getRide = async (req, res) => {
       return res.status(403).json({ message: 'Access denied.' });
     }
 
-    // Include OTP only for driver
-    if (req.user.role === 'driver') {
-      const rideWithOtp = await Ride.findById(req.params.id).select('+otp')
-        .populate('riderId', 'name email phone')
-        .populate('driverId', 'name email phone');
-      return res.json({ ride: rideWithOtp });
-    }
-
     res.json({ ride });
   } catch (err) {
     res.status(500).json({ message: 'Failed to get ride.', error: err.message });
@@ -141,7 +133,8 @@ exports.startRide = async (req, res) => {
 
     socketHandler.emitToAdmin('rideStarted', { rideId: ride._id });
 
-    res.json({ message: 'Ride started successfully.', ride });
+    const safeRide = ride.toObject(); delete safeRide.otp;
+    res.json({ message: 'Ride started successfully.', ride: safeRide });
   } catch (err) {
     res.status(500).json({ message: 'Failed to start ride.', error: err.message });
   }
@@ -182,14 +175,13 @@ exports.endRide = async (req, res) => {
         tax: fareBreakdown.tax,
         discount: 0,
       },
-      status: 'completed',
-      paidAt: new Date(),
+      status: 'pending',
     });
 
     // Increment driver's total rides
     await DriverProfile.findOneAndUpdate(
       { userId: ride.driverId },
-      { $inc: { total_rides: 1 } }
+      [{ $set: { total_rides: { $add: ['$total_rides', 1] } } }, { $set: { score: { $divide: [{ $subtract: ['$total_rides', '$negative_feedback_count'] }, '$total_rides'] } } }, { $set: { zone: { $switch: { branches: [{ case: { $gte: ['$score', 0.8] }, then: 'GREEN' }, { case: { $gte: ['$score', 0.6] }, then: 'YELLOW' }], default: 'RED' } } } }]
     );
 
     socketHandler.emitToRider(String(ride.riderId), 'rideEnded', {
@@ -276,6 +268,7 @@ exports.getRideOtp = async (req, res) => {
     if (String(ride.riderId) !== String(req.user._id)) {
       return res.status(403).json({ message: 'Not your ride.' });
     }
+    if (!['matched', 'otp_pending'].includes(ride.status)) return res.status(409).json({ message: 'OTP unavailable for this ride state.' });
     res.json({ otp: ride.otp });
   } catch (err) {
     res.status(500).json({ message: 'Failed to get OTP.', error: err.message });
@@ -293,15 +286,14 @@ exports.shareRide = async (req, res) => {
 
     if (!ride) return res.status(404).json({ message: 'Ride not found.' });
 
+    if (String(ride.riderId._id) !== String(req.user._id)) return res.status(403).json({ message: 'Not your ride.' });
     const user = await User.findById(req.user._id);
     if (!user.emergencyContacts || user.emergencyContacts.length === 0) {
       return res.status(400).json({ message: 'No emergency contacts found. Please add them in your profile.' });
     }
 
     // Fire and forget simulated SMS dispatch
-    dispatchShareRideSms(user, ride, user.emergencyContacts);
-
-    res.json({ message: `Ride details successfully shared with ${user.emergencyContacts.length} contacts via SMS.` });
+    return res.status(503).json({ message: 'SMS sharing is not configured. No message was sent.' });
   } catch (err) {
     res.status(500).json({ message: 'Failed to share ride.', error: err.message });
   }

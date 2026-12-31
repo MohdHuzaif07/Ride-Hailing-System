@@ -1,3 +1,4 @@
+const { randomInt } = require('crypto');
 const DriverProfile = require('../models/DriverProfile');
 const User = require('../models/User');
 
@@ -55,7 +56,7 @@ function calculateFare(distanceKm, vehicleType) {
  *  4. Return the top-ranked driver (or null)
  */
 // 500 km generous radius for testing — reduce to 15 for production
-const MAX_DISTANCE_KM = 500;
+const MAX_DISTANCE_KM = 15;
 
 async function findBestDriver(pickup, vehicleType) {
   // Fetch all online drivers of the right vehicle type
@@ -80,10 +81,10 @@ async function findBestDriver(pickup, vehicleType) {
     .map((driver) => {
       const dLat = driver.location?.lat;
       const dLng = driver.location?.lng;
-      const hasRealLocation = dLat && dLng && !(dLat === 0 && dLng === 0);
+      const hasRealLocation = Number.isFinite(dLat) && Number.isFinite(dLng) && Math.abs(dLat) <= 90 && Math.abs(dLng) <= 180 && !(dLat === 0 && dLng === 0);
       const dist = hasRealLocation
         ? haversineDistance(pickup.lat, pickup.lng, dLat, dLng)
-        : 0; // treat as nearby
+        : Infinity;
       return { driver, dist };
     })
     .filter((item) => item.dist <= MAX_DISTANCE_KM);
@@ -121,10 +122,10 @@ async function findEligibleDrivers(pickup, vehicleType) {
   const withDistance = eligible.map((driver) => {
     const dLat = driver.location?.lat;
     const dLng = driver.location?.lng;
-    const hasRealLocation = dLat && dLng && !(dLat === 0 && dLng === 0);
+    const hasRealLocation = Number.isFinite(dLat) && Number.isFinite(dLng) && Math.abs(dLat) <= 90 && Math.abs(dLng) <= 180 && !(dLat === 0 && dLng === 0);
     const dist = hasRealLocation
       ? haversineDistance(pickup.lat, pickup.lng, dLat, dLng)
-      : 0;
+      : Infinity;
     return { driver, dist };
   }).filter((item) => item.dist <= MAX_DISTANCE_KM);
 
@@ -141,7 +142,7 @@ async function findEligibleDrivers(pickup, vehicleType) {
  * Generate a 6-digit numeric OTP
  */
 function generateOTP() {
-  return Math.floor(100000 + Math.random() * 900000).toString();
+  return randomInt(100000, 1000000).toString();
 }
 
 module.exports = { findBestDriver, findEligibleDrivers, calculateFare, haversineDistance, generateOTP };

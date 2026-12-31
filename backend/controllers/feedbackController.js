@@ -73,6 +73,9 @@ exports.submitFeedback = async (req, res) => {
  */
 exports.getFeedbackForRide = async (req, res) => {
   try {
+    const ride = await Ride.findById(req.params.rideId);
+    if (!ride) return res.status(404).json({ message: 'Ride not found.' });
+    if (req.user.role !== 'admin' && ![String(ride.riderId), String(ride.driverId)].includes(String(req.user._id))) return res.status(403).json({ message: 'Access denied.' });
     const feedback = await Feedback.findOne({ rideId: req.params.rideId });
     res.json({ feedback: feedback || null });
   } catch (err) {

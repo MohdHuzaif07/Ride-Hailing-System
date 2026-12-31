@@ -21,11 +21,13 @@ exports.triggerSos = async (req, res) => {
       return res.status(403).json({ message: 'Not your ride.' });
     }
 
+    if (!['matched', 'otp_pending', 'active'].includes(ride.status)) return res.status(409).json({ message: 'SOS is unavailable for this ride state; contact emergency services directly.' });
+    const validLocation = location && Number.isFinite(location.lat) && Number.isFinite(location.lng) && Math.abs(location.lat) <= 90 && Math.abs(location.lng) <= 180;
     const alert = await SosAlert.create({
       rideId,
       riderId: req.user._id,
       driverId: ride.driverId?._id || null,
-      location: location || { lat: 0, lng: 0 },
+      location: validLocation ? location : { lat: 0, lng: 0 },
       message: message || 'Emergency SOS triggered',
     });
 
@@ -43,13 +45,7 @@ exports.triggerSos = async (req, res) => {
       timestamp: alert.createdAt,
     });
 
-    // SMS trigger if contacts exist
-    const user = await User.findById(req.user._id);
-    if (user.emergencyContacts?.length > 0) {
-      dispatchSosSms(user, ride, user.emergencyContacts);
-    }
-
-    res.status(201).json({ alert, message: 'SOS alert sent to admin and emergency contacts.' });
+    res.status(201).json({ alert, contactNotification: 'not_configured', message: 'SOS recorded. Admin notification attempted; SMS not configured. Contact emergency services directly if in danger.' });
   } catch (err) {
     console.error('triggerSos error:', err);
     res.status(500).json({ message: 'Failed to trigger SOS.', error: err.message });

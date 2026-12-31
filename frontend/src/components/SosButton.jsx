@@ -1,18 +1,16 @@
 import { useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { sosService } from '../services/driverService';
-import { useSocket } from '../context/SocketContext';
 
 export default function SosButton({ rideId, riderId }) {
   const [triggered, setTriggered] = useState(false);
   const [loading, setLoading] = useState(false);
-  const { getSocket } = useSocket();
 
   const handleSos = async () => {
     if (triggered || loading) return;
 
     const confirmed = window.confirm(
-      '🆘 SOS Alert\n\nThis will immediately notify the admin and send an SMS with your live location to your emergency contacts. Continue?'
+      '🆘 SOS Alert\n\nThis records an alert for the admin. SMS is not configured. If in danger, contact emergency services directly. Continue?'
     );
     if (!confirmed) return;
 
@@ -32,12 +30,6 @@ export default function SosButton({ rideId, riderId }) {
     try {
       // REST — creates DB record
       await sosService.trigger({ rideId, location, message: 'Rider triggered emergency SOS' });
-
-      // Socket — real-time push to admin
-      const socket = getSocket();
-      if (socket) {
-        socket.emit('sosTrigger', { rideId, riderId, location });
-      }
 
       setTriggered(true);
     } catch (err) {
@@ -68,7 +60,7 @@ export default function SosButton({ rideId, riderId }) {
       `}
     >
       <AlertTriangle className="w-5 h-5" />
-      {loading ? 'Sending...' : triggered ? 'SOS Sent ✓' : 'SOS'}
+      {loading ? 'Sending...' : triggered ? 'SOS Recorded' : 'SOS'}
     </button>
   );
 }

@@ -56,6 +56,11 @@ exports.toggleOnline = async (req, res) => {
  */
 exports.acceptRide = async (req, res) => {
   try {
+    const profile = await DriverProfile.findOne({ userId: req.user._id, isOnline: true });
+    if (!req.user.isApproved || !profile) return res.status(403).json({ message: 'Driver unavailable or not approved.' });
+    const candidate = await Ride.findById(req.params.rideId);
+    const { findEligibleDrivers } = require('../services/matchingService');
+    if (!candidate || !(await findEligibleDrivers(candidate.pickup, candidate.vehicleType)).some(p => String(p.userId._id) === String(req.user._id))) return res.status(403).json({ message: 'Not eligible for this ride.' });
     // Atomic update: only succeeds if the ride is STILL 'requested' and unassigned
     const ride = await Ride.findOneAndUpdate(
       { _id: req.params.rideId, status: 'requested', driverId: null },
@@ -122,7 +127,7 @@ exports.getPendingRide = async (req, res) => {
       status: { $in: ['matched', 'otp_pending', 'active'] },
     })
       .populate('riderId', 'name email phone')
-      .select('+otp');
+      ;
 
     res.json({ ride: ride || null });
   } catch (err) {

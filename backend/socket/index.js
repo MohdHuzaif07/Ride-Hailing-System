@@ -1,3 +1,6 @@
+const jwt = require('jsonwebtoken');
+const User = require('../models/User');
+const Ride = require('../models/Ride');
 const DriverProfile = require('../models/DriverProfile');
 
 let _io = null;
@@ -9,13 +12,32 @@ const onlineRiders = new Map();
 function init(io) {
   _io = io;
 
+  io.use(async (socket, next) => {
+    try {
+      const decoded = jwt.verify(socket.handshake.auth?.token, process.env.JWT_SECRET);
+      const user = await User.findById(decoded.id);
+      if (!user || user.isBlocked) return next(new Error('Unauthorized'));
+      socket.userId = String(user._id);
+      socket.role = user.role;
+      socket.tokenExpiresAt = decoded.exp * 1000;
+      next();
+    } catch { next(new Error('Unauthorized')); }
+  });
   io.on('connection', (socket) => {
+    socket.use(async (_packet, next) => {
+      try {
+        const user = await User.findById(socket.userId);
+        if (!user || user.isBlocked || user.role !== socket.role || Date.now() >= socket.tokenExpiresAt) {
+          socket.disconnect(true); return next(new Error('Unauthorized'));
+        }
+        next();
+      } catch { next(new Error('Unauthorized')); }
+    });
     console.log(`🔌 Socket connected: ${socket.id}`);
 
     // — Join: user registers their identity —
-    socket.on('join', ({ userId, role }) => {
-      socket.userId = userId;
-      socket.role = role;
+    socket.on('join', () => {
+      const { userId, role } = socket;
 
       if (role === 'driver') {
         onlineDrivers.set(userId, socket.id);
@@ -30,7 +52,16 @@ function init(io) {
     });
 
     // — Driver sends live location —
-    socket.on('driverLocationUpdate', async ({ lat, lng, riderId }) => {
+    socket.on('driverLocationUpdate', async ({ lat, lng } = {}) => {
+      if (socket.role !== 'driver' || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
+      let riderId;
+      try {
+        const profile = await DriverProfile.findOne({ userId: socket.userId, isOnline: true });
+        const user = await User.findById(socket.userId);
+        if (!profile || !user?.isApproved) return;
+        const ride = await Ride.findOne({ driverId: socket.userId, status: { $in: ['otp_pending', 'matched', 'active'] } });
+        riderId = ride ? String(ride.riderId) : null;
+      } catch { return; }
       try {
         if (socket.userId) {
           await DriverProfile.findOneAndUpdate(
@@ -59,20 +90,10 @@ function init(io) {
       }
     });
 
-    // — SOS triggered by rider (real-time channel) —
-    socket.on('sosTrigger', (data) => {
-      _io.to('admin').emit('sosAlert', {
-        ...data,
-        riderId: socket.userId,
-        timestamp: new Date(),
-      });
-      console.log(`🆘 SOS from rider ${socket.userId}`);
-    });
-
     // — Disconnect cleanup —
     socket.on('disconnect', () => {
-      if (socket.role === 'driver') onlineDrivers.delete(socket.userId);
-      else if (socket.role === 'rider') onlineRiders.delete(socket.userId);
+      if (socket.role === 'driver' && onlineDrivers.get(socket.userId) === socket.id) onlineDrivers.delete(socket.userId);
+      else if (socket.role === 'rider' && onlineRiders.get(socket.userId) === socket.id) onlineRiders.delete(socket.userId);
       console.log(`🔌 Socket disconnected: ${socket.id}`);
     });
   });

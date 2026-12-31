@@ -35,14 +35,14 @@ exports.getPaymentByRide = async (req, res) => {
 exports.confirmPayment = async (req, res) => {
   try {
     const { method } = req.body;
-    const validMethods = ['cash', 'upi', 'card', 'wallet'];
+    const validMethods = ['cash'];
 
     if (!validMethods.includes(method)) {
-      return res.status(400).json({ message: 'Invalid payment method.' });
+      return res.status(400).json({ message: 'Only cash confirmation is available; electronic payments are not integrated.' });
     }
 
-    const payment = await Payment.findByIdAndUpdate(
-      req.params.id,
+    const payment = await Payment.findOneAndUpdate(
+      { _id: req.params.id, riderId: req.user._id, status: 'pending' },
       {
         method,
         status: 'completed',

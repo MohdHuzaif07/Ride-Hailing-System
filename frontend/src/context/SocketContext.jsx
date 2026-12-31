@@ -24,6 +24,7 @@ export function SocketProvider({ children }) {
 
     // Create socket connection
     const socket = io(SOCKET_URL, {
+      auth: { token },
       autoConnect: true,
       reconnection: true,
       reconnectionAttempts: 5,
@@ -33,7 +34,7 @@ export function SocketProvider({ children }) {
     socket.on('connect', () => {
       setConnected(true);
       // Announce identity to server
-      socket.emit('join', { userId: user._id, role: user.role });
+      socket.emit('join');
     });
 
     socket.on('disconnect', () => {
